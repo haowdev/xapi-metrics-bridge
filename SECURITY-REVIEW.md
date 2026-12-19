@@ -28,7 +28,14 @@ xen-api 源码核对(`ocaml/xapi/xapi_http.ml`、`rrdd_proxy.ml`):`rrd_updates` 
 - `host` 和 `pool` 两种模式都成功,所有主机 `xen_host_up 1`;日志中没有回退到 Basic 的记录,说明主机接受了 `session_id`。
 - 与改动前的版本对比(池模式,同一台主机):指标系列完全一致(932 个系列,标签排序后 0 差异;旧版标签顺序是随机的)。
 - 预热后每次抓取耗时约 0.17–0.25 秒,旧版约 0.47–0.60 秒;首次抓取(需要填充名称缓存)约 0.8 秒。样本很少,仅供参考。
-- 没有测试:自签名证书固定(`XEN_CA_FILE`)、非 root 只读账号、真实主机的 Basic 回退。
+- 证书校验(`XEN_CA_FILE`,从两台主机取回的自签名证书,SAN 含各自 IP):
+  - 不配置 CA:拒绝连接,`xen_host_up 0`,日志为 `self-signed certificate`。
+  - 固定两台主机的证书,池模式:两台都是 `xen_host_up 1`(主机名校验开启)。
+  - 只固定一台的证书,池模式:该台为 1,另一台为 0(`CERTIFICATE_VERIFY_FAILED`)。
+  - 用另一台主机的证书去连:拒绝连接。
+  - 用证书里没有的名称连接:`XEN_SSL_CHECK_HOSTNAME=true` 时报 `Hostname mismatch`,设为 `false` 时通过。
+  - 注意:每台池成员的证书不同,池模式下 `XEN_CA_FILE` 要包含所有主机的证书(可以把多个 PEM 拼在一个文件里)。
+- 没有测试:非 root 只读账号、真实主机的 Basic 回退。
 
 - 25 个单元测试在 Python 3.13 容器中通过。
 - 用模拟的 HTTPS XAPI 对构建出的镜像做了端到端测试:CA 固定后校验通过、不信任证书时拒绝连接并报告 `xen_host_up 0`、恶意 VM 名称被转义、错误密码只尝试一次登录后退避、4 次抓取只产生 2 次登录、`rrd_updates` 未使用 Basic 认证。

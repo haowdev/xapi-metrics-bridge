@@ -87,7 +87,7 @@ secrets:
     file: ./xen_password.txt
 ```
 
-The XCP-ng host certificate is self-signed. Extract only the certificate on each host with `openssl x509 -in /etc/xensource/xapi-ssl.pem -out xen01.pem` (the source file also contains the private key, which must never be copied) and pass it with `XEN_CA_FILE`; the connection is then verified against exactly that certificate. Avoid `XEN_SSL_VERIFY=false`.
+The XCP-ng host certificate is self-signed. Extract only the certificate on each host with `openssl x509 -in /etc/xensource/xapi-ssl.pem -out xen01.pem` (the source file also contains the private key, which must never be copied) and pass it with `XEN_CA_FILE`; the connection is then verified against exactly that certificate. In `XEN_MODE=pool` every pool member has its own certificate, so put all of them in the one file (concatenate the PEMs). Avoid `XEN_SSL_VERIFY=false`.
 
 # Development
 
