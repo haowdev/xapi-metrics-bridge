@@ -9,6 +9,22 @@
 | 3 | 🟡 MEDIUM | xen-exporter.py | 84-97, 118, 197-209 | 禁用 TLS 校验与不可信的池主节点重定向 | 7/10 |
 | 4 | ⚪ LOW | requirements.txt、Dockerfile、CI | - | 供应链与容器加固 | 7/10 |
 
+## 修复状态
+
+行号对应审查时的旧版代码。
+
+| # | 状态 | 修复内容 | 遗留项 |
+|---|------|----------|--------|
+| 1 | 已修复 | 所有标签值转义 `\`、`"`、换行;指标名和标签名只保留 `[a-zA-Z0-9_]`;有注入测试 | 无 |
+| 2 | 部分修复 | 默认监听 `127.0.0.1`(容器镜像仍为 `0.0.0.0`);只服务 `/metrics`;结果缓存 5 秒;`XEN_USER` 必填,不再默认 `root`;登录失败按 15 秒起指数退避 | 端点本身仍无认证和 TLS,需要防火墙或反向代理 |
+| 3 | 部分修复 | 新增 `XEN_CA_FILE`、`XEN_SSL_CHECK_HOSTNAME`、`XEN_PASSWORD_FILE`;`rrd_updates` 默认用 XAPI 会话认证,不再发送密码;池主节点从 `Failure.details` 解析并校验;禁止 HTTP 重定向;布尔值严格解析;关闭校验时启动会告警;日志中的 `session_id` 已脱敏 | 仍允许 `XEN_SSL_VERIFY=false`;`session_id` 方式只用模拟 XAPI 验证过,未在真实 XCP-ng 上测试(会自动回退到 Basic) |
+| 4 | 已修复 | 依赖带哈希锁定;基础镜像固定到 Python 3.13 的摘要;容器以非 root 用户运行;CI 动作固定到提交 SHA,发布 `latest`、`sha-*`、版本标签,开启 provenance 和 SBOM | 基础镜像摘要和依赖需要定期手动更新(可启用 Dependabot) |
+
+## 验证
+
+- 25 个单元测试在 Python 3.13 容器中通过。
+- 用模拟的 HTTPS XAPI 对构建出的镜像做了端到端测试:CA 固定后校验通过、不信任证书时拒绝连接并报告 `xen_host_up 0`、恶意 VM 名称被转义、错误密码只尝试一次登录后退避、4 次抓取只产生 2 次登录、`rrd_updates` 未使用 Basic 认证。
+
 ## 1. Prometheus 标签注入(中危)
 
 VM、SR、主机的名称标签,以及 SR 的 `type` 和 `content_type`,通过 f-string 直接写入 Prometheus 文本格式,没有转义 `"`、`\` 和换行。拥有重命名权限的用户可以把 VM 命名为 `x"} 1\nxen_host_up{host_ip="10.0.0.5"} 0\n#`,从而注入或伪造任意指标、污染 Grafana 变量,或使整个抓取因解析错误而失败。

@@ -6,14 +6,37 @@ Automatically exports _all_ statistics from the [RRD metrics database](https://x
 # Usage
 
 ```cmd
-docker run -e XEN_USER=root -e XEN_PASSWORD=<password> -e XEN_HOST=<host> -e XEN_SSL_VERIFY=true -p 9100:9100 --rm ghcr.io/mikedombo/xen-exporter:latest
+docker run -e XEN_USER=<user> -e XEN_PASSWORD=<password> -e XEN_HOST=<host> -e XEN_CA_FILE=/ca.pem -v ./host-cert.pem:/ca.pem:ro -p 9100:9100 --rm ghcr.io/mikedombo/xen-exporter:latest
 ```
 
-> HALT_ON_NO_UUID - optional, false by default. Ignores metrics with no UUID
+Metrics are served on `/metrics` only. Use a dedicated read-only XAPI account (a read-only RBAC role is enough) rather than `root`.
 
-> XEN_MODE - optional, "host" by default. "pool" if you want to parse all hosts from the pool
+| Variable | Default | Description |
+|---|---|---|
+| `XEN_USER` | _required_ | XAPI user name. |
+| `XEN_PASSWORD` / `XEN_PASSWORD_FILE` | _one required_ | Password, or the path of a file containing it (Docker/Compose secrets). Setting both is an error. |
+| `XEN_HOST` | `localhost` | Host to connect to. If it is a pool member, the exporter follows the redirect to the pool master. |
+| `XEN_MODE` | `host` | `pool` collects metrics from every host in the pool. |
+| `XEN_SSL_VERIFY` | `true` | Verify the host TLS certificate. Disabling it exposes the credentials to anyone on the network path. |
+| `XEN_CA_FILE` | _unset_ | PEM file to trust instead of the system store. Point it at the host's self-signed certificate to verify it. |
+| `XEN_SSL_CHECK_HOSTNAME` | `true` | Set to `false` to validate only the certificate chain, e.g. when connecting by an IP that is not in the certificate. |
+| `XEN_RRD_AUTH` | `session` | `session` authenticates `rrd_updates` with the XAPI session, so the password is only sent at login. `basic` sends the credentials with HTTP Basic auth. `session` falls back to `basic` per host if the host rejects it. |
+| `XEN_TIMEOUT` | `10` | Seconds to wait on an unresponsive host before reporting it down via `xen_host_up`. |
+| `XEN_CACHE_TTL` | `5` | Seconds a scrape result is reused, so overlapping scrapes share one XAPI login. `0` disables it. |
+| `HALT_ON_NO_UUID` | `false` | Report a host as down when a metric references an SR UUID that does not exist. |
+| `BIND` / `PORT` | `127.0.0.1` / `9100` | Listen address. The container image sets `BIND=0.0.0.0`; restrict access with the published port or a firewall. |
 
-> XEN_TIMEOUT - optional, 10 (seconds) by default. How long to wait on an unresponsive host before reporting it as down via `xen_host_up`
+Boolean variables accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`; any other value is rejected at startup.
+
+After repeated failed logins the exporter waits (15s, doubling up to 10 minutes) before trying again, so a wrong password does not lock out the account.
+
+## Upgrading from earlier versions
+- `XEN_USER` and a password are now required; there is no default of `root` and an empty password is rejected.
+- The exporter listens on `127.0.0.1` by default. The container image still listens on all interfaces.
+- Only `/metrics` is served; other paths return 404.
+- The container runs as a non-root user.
+- Metric and label values are escaped, and metric names are restricted to `[a-z0-9_]`.
+- Invalid boolean values (e.g. a typo in `XEN_SSL_VERIFY`) are now an error instead of silently meaning `false`.
 
 # Grafana
 A Grafana dashboard is [available here](https://grafana.com/grafana/dashboards/16588) (id 16588), which graphs most of the critical metrics
@@ -36,19 +59,44 @@ services:
     image: ghcr.io/mikedombo/xen-exporter:latest
     environment:
       - XEN_HOST=10.10.10.101
-      - XEN_USER=root
-      - XEN_PASSWORD=s0m3f4ncyp4ssw0rd
-      - XEN_SSL_VERIFY=false
+      - XEN_USER=monitoring
+      - XEN_PASSWORD_FILE=/run/secrets/xen_password
+      - XEN_CA_FILE=/certs/xen01.pem
+      - XEN_SSL_CHECK_HOSTNAME=false
+    volumes:
+      - ./certs/xen01.pem:/certs/xen01.pem:ro
+    secrets:
+      - xen_password
 
   xen02:
     container_name: xen02
     image: ghcr.io/mikedombo/xen-exporter:latest
     environment:
       - XEN_HOST=10.10.10.102
-      - XEN_USER=root
-      - XEN_PASSWORD=s0m3f4ncyp4ssw0rd
-      - XEN_SSL_VERIFY=false
+      - XEN_USER=monitoring
+      - XEN_PASSWORD_FILE=/run/secrets/xen_password
+      - XEN_CA_FILE=/certs/xen02.pem
+      - XEN_SSL_CHECK_HOSTNAME=false
+    volumes:
+      - ./certs/xen02.pem:/certs/xen02.pem:ro
+    secrets:
+      - xen_password
+
+secrets:
+  xen_password:
+    file: ./xen_password.txt
 ```
+
+The XCP-ng host certificate is self-signed. Extract only the certificate on each host with `openssl x509 -in /etc/xensource/xapi-ssl.pem -out xen01.pem` (the source file also contains the private key, which must never be copied) and pass it with `XEN_CA_FILE`; the connection is then verified against exactly that certificate. Avoid `XEN_SSL_VERIFY=false`.
+
+# Development
+
+```cmd
+python -m pip install --require-hashes -r requirements.txt
+python -m unittest discover -s tests
+```
+
+Dependencies are pinned with hashes. After editing `requirements.in`, regenerate the lock file with `pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.txt requirements.in`.
 
 prometheus.yml
 
