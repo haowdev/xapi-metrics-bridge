@@ -17,12 +17,18 @@
 |---|------|----------|--------|
 | 1 | 已修复 | 所有标签值转义 `\`、`"`、换行;指标名和标签名只保留 `[a-zA-Z0-9_]`;有注入测试 | 无 |
 | 2 | 部分修复 | 默认监听 `127.0.0.1`(容器镜像仍为 `0.0.0.0`);只服务 `/metrics`;结果缓存 5 秒;`XEN_USER` 必填,不再默认 `root`;登录失败按 15 秒起指数退避 | 端点本身仍无认证和 TLS,需要防火墙或反向代理 |
-| 3 | 部分修复 | 新增 `XEN_CA_FILE`、`XEN_SSL_CHECK_HOSTNAME`、`XEN_PASSWORD_FILE`;`rrd_updates` 默认用 XAPI 会话认证,不再发送密码;池主节点从 `Failure.details` 解析并校验;禁止 HTTP 重定向;布尔值严格解析;关闭校验时启动会告警;日志中的 `session_id` 已脱敏 | 仍允许 `XEN_SSL_VERIFY=false`;`session_id` 方式已对照 xen-api 源码确认(见下),但没有在真实 XCP-ng 上运行过(失败时会自动回退到 Basic) |
+| 3 | 部分修复 | 新增 `XEN_CA_FILE`、`XEN_SSL_CHECK_HOSTNAME`、`XEN_PASSWORD_FILE`;`rrd_updates` 默认用 XAPI 会话认证,不再发送密码;池主节点从 `Failure.details` 解析并校验;禁止 HTTP 重定向;布尔值严格解析;关闭校验时启动会告警;日志中的 `session_id` 已脱敏 | 仍允许 `XEN_SSL_VERIFY=false`;`session_id` 方式已在真实 XCP-ng 池上验证(见下),失败时仍会自动回退到 Basic |
 | 4 | 已修复 | 依赖带哈希锁定;基础镜像固定到 Python 3.13 的摘要;容器以非 root 用户运行;CI 动作固定到提交 SHA,发布 `latest`、`sha-*`、版本标签,开启 provenance 和 SBOM | 基础镜像摘要和依赖需要定期手动更新(可启用 Dependabot) |
 
 ## 验证
 
 xen-api 源码核对(`ocaml/xapi/xapi_http.ml`、`rrdd_proxy.ml`):`rrd_updates` 由 xapi 转发给 rrdd,认证在 xapi 的 `with_context` 里完成,会话 ID 从 cookie 或查询参数 `session_id` 读取(`lookup_param_of_req`),Basic 认证则每次请求都新建并销毁一个会话。因此用 `session_id` 在设计上可行,并且比 Basic 少一次登录。
+
+真实环境测试(2 台主机的 XCP-ng 池,镜像 `xen-exporter:local`,`XEN_SSL_VERIFY=false`,root 账号):
+- `host` 和 `pool` 两种模式都成功,所有主机 `xen_host_up 1`;日志中没有回退到 Basic 的记录,说明主机接受了 `session_id`。
+- 与改动前的版本对比(池模式,同一台主机):指标系列完全一致(932 个系列,标签排序后 0 差异;旧版标签顺序是随机的)。
+- 预热后每次抓取耗时约 0.17–0.25 秒,旧版约 0.47–0.60 秒;首次抓取(需要填充名称缓存)约 0.8 秒。样本很少,仅供参考。
+- 没有测试:自签名证书固定(`XEN_CA_FILE`)、非 root 只读账号、真实主机的 Basic 回退。
 
 - 25 个单元测试在 Python 3.13 容器中通过。
 - 用模拟的 HTTPS XAPI 对构建出的镜像做了端到端测试:CA 固定后校验通过、不信任证书时拒绝连接并报告 `xen_host_up 0`、恶意 VM 名称被转义、错误密码只尝试一次登录后退避、4 次抓取只产生 2 次登录、`rrd_updates` 未使用 Basic 认证。
