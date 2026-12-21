@@ -1,6 +1,8 @@
 # xapi-metrics-bridge
  XCP-ng (XenServer) Prometheus Exporter
 
+> **Community project:** Independently maintained; not affiliated with, endorsed by, or officially supported by Citrix.
+
 Automatically exports _all_ statistics from the [RRD metrics database](https://xapi-project.github.io/xen-api/metrics.html) from Xen.
 
 Derived from [MikeDombo/xen-exporter](https://github.com/MikeDombo/xen-exporter) (see `LICENSE`). Metric names (`xen_*`) and the `XEN_*` environment variables are unchanged, so existing dashboards and configurations keep working.
