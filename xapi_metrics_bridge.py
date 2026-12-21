@@ -409,7 +409,7 @@ class Collector:
         cfg = self.cfg
         session = self._new_session(host)
         try:
-            session.xenapi.login_with_password(cfg.user, cfg.password, "1.0", "xen-exporter")
+            session.xenapi.login_with_password(cfg.user, cfg.password, "1.0", "xapi-metrics-bridge")
             return session
         except XenAPI.Failure as e:
             if not (e.details and e.details[0] == "HOST_IS_SLAVE" and len(e.details) > 1):
@@ -418,7 +418,7 @@ class Collector:
             if master == host or not valid_host(master):
                 raise
         session = self._new_session(master)
-        session.xenapi.login_with_password(cfg.user, cfg.password, "1.0", "xen-exporter")
+        session.xenapi.login_with_password(cfg.user, cfg.password, "1.0", "xapi-metrics-bridge")
         self._master = master
         return session
 
@@ -597,7 +597,7 @@ class Collector:
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "xen-exporter"
+    server_version = "xapi-metrics-bridge"
     sys_version = ""
     # Drop clients that stall mid-request so they cannot hold a thread forever.
     timeout = 30

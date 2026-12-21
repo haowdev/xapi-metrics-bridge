@@ -1,6 +1,6 @@
 # 安全审查摘要
 
-范围:`xen-exporter.py`、`Dockerfile`、`requirements.txt`、`.github` 工作流、README。
+范围:`xapi_metrics_bridge.py`(审查时叫 `xen-exporter.py`,下表行号对应旧文件)、`Dockerfile`、`requirements.txt`、`.github` 工作流、README。
 
 | # | 严重程度 | 文件 | 行号 | 漏洞 | 置信度 |
 |---|----------|------|------|------|--------|
@@ -24,7 +24,7 @@
 
 xen-api 源码核对(`ocaml/xapi/xapi_http.ml`、`rrdd_proxy.ml`):`rrd_updates` 由 xapi 转发给 rrdd,认证在 xapi 的 `with_context` 里完成,会话 ID 从 cookie 或查询参数 `session_id` 读取(`lookup_param_of_req`),Basic 认证则每次请求都新建并销毁一个会话。因此用 `session_id` 在设计上可行,并且比 Basic 少一次登录。
 
-真实环境测试(2 台主机的 XCP-ng 池,镜像 `xen-exporter:local`,`XEN_SSL_VERIFY=false`,root 账号):
+真实环境测试(2 台主机的 XCP-ng 池,镜像 `xapi-metrics-bridge:local`,`XEN_SSL_VERIFY=false`,root 账号):
 - `host` 和 `pool` 两种模式都成功,所有主机 `xen_host_up 1`;日志中没有回退到 Basic 的记录,说明主机接受了 `session_id`。
 - 与改动前的版本对比(池模式,同一台主机):指标系列完全一致(932 个系列,标签排序后 0 差异;旧版标签顺序是随机的)。
 - 预热后每次抓取耗时约 0.17–0.25 秒,旧版约 0.47–0.60 秒;首次抓取(需要填充名称缓存)约 0.8 秒。样本很少,仅供参考。

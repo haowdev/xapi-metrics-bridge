@@ -1,12 +1,14 @@
-# xen-exporter
+# xapi-metrics-bridge
  XCP-ng (XenServer) Prometheus Exporter
 
 Automatically exports _all_ statistics from the [RRD metrics database](https://xapi-project.github.io/xen-api/metrics.html) from Xen.
 
+Derived from [MikeDombo/xen-exporter](https://github.com/MikeDombo/xen-exporter) (see `LICENSE`). Metric names (`xen_*`) and the `XEN_*` environment variables are unchanged, so existing dashboards and configurations keep working.
+
 # Usage
 
 ```cmd
-docker run -e XEN_USER=<user> -e XEN_PASSWORD=<password> -e XEN_HOST=<host> -e XEN_CA_FILE=/ca.pem -v ./host-cert.pem:/ca.pem:ro -p 9100:9100 --rm ghcr.io/mikedombo/xen-exporter:latest
+docker run -e XEN_USER=<user> -e XEN_PASSWORD=<password> -e XEN_HOST=<host> -e XEN_CA_FILE=/ca.pem -v ./host-cert.pem:/ca.pem:ro -p 9100:9100 --rm ghcr.io/<owner>/xapi-metrics-bridge:latest
 ```
 
 Metrics are served on `/metrics` only. Use a dedicated read-only XAPI account (a read-only RBAC role is enough) rather than `root`.
@@ -56,7 +58,7 @@ version: '2.4'
 services:
   xen01:
     container_name: xen01
-    image: ghcr.io/mikedombo/xen-exporter:latest
+    image: ghcr.io/<owner>/xapi-metrics-bridge:latest
     environment:
       - XEN_HOST=10.10.10.101
       - XEN_USER=monitoring
@@ -70,7 +72,7 @@ services:
 
   xen02:
     container_name: xen02
-    image: ghcr.io/mikedombo/xen-exporter:latest
+    image: ghcr.io/<owner>/xapi-metrics-bridge:latest
     environment:
       - XEN_HOST=10.10.10.102
       - XEN_USER=monitoring

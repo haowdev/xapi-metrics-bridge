@@ -37,14 +37,14 @@ jobs:
       if: github.event_name != 'pull_request'
       uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
       with:
-        registry: ghcr.io/mikedombo
+        registry: ghcr.io
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     - name: Image tags
       id: meta
       uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
       with:
-        images: ghcr.io/mikedombo/xen-exporter
+        images: ghcr.io/${{ github.repository_owner }}/xapi-metrics-bridge
         tags: |
           type=raw,value=latest,enable={{is_default_branch}}
           type=sha

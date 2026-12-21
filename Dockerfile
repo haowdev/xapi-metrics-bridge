@@ -7,7 +7,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN python3 -m pip install --no-cache-dir --require-hashes -r requirements.txt
 
-COPY xen-exporter.py .
+COPY xapi_metrics_bridge.py .
 
 # Inside a container the published port is the access control, so listen on all interfaces here.
 # Running outside a container defaults to 127.0.0.1.
@@ -20,4 +20,4 @@ USER exporter
 EXPOSE 9100/tcp
 
 STOPSIGNAL SIGINT
-ENTRYPOINT [ "python3", "/app/xen-exporter.py" ]
+ENTRYPOINT [ "python3", "/app/xapi_metrics_bridge.py" ]

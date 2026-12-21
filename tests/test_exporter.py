@@ -11,7 +11,7 @@ from unittest import mock
 import XenAPI
 
 SPEC = importlib.util.spec_from_file_location(
-    "xen_exporter", Path(__file__).resolve().parent.parent / "xen-exporter.py"
+    "xapi_metrics_bridge", Path(__file__).resolve().parent.parent / "xapi_metrics_bridge.py"
 )
 xe = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(xe)
