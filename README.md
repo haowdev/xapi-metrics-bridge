@@ -111,9 +111,6 @@ When using a cluster, assumes that the username and password of the poolmaster a
 
 If you use XEN_MODE=pool, you must have the same credentials for all hosts in your pool
 
-# TODO
-- Proper Prometheus help and types for known metrics
-- Additional metrics beyond what RRD provides? Perhaps like https://github.com/lovoo/xenstats_exporter
 # List of all statistics
 <details>
 
