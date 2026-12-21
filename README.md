@@ -8,7 +8,7 @@ Derived from [MikeDombo/xen-exporter](https://github.com/MikeDombo/xen-exporter)
 # Usage
 
 ```cmd
-docker run -e XEN_USER=<user> -e XEN_PASSWORD=<password> -e XEN_HOST=<host> -e XEN_CA_FILE=/ca.pem -v ./host-cert.pem:/ca.pem:ro -p 9100:9100 --rm ghcr.io/<owner>/xapi-metrics-bridge:latest
+docker run -e XEN_USER=<user> -e XEN_PASSWORD_FILE=/run/secrets/xen_password -e XEN_HOST=<host> -e XEN_CA_FILE=/ca.pem -v ./xen_password.txt:/run/secrets/xen_password:ro -v ./host-cert.pem:/ca.pem:ro -p 9100:9100 --rm ghcr.io/<owner>/xapi-metrics-bridge:latest
 ```
 
 Metrics are served on `/metrics` only. Use a dedicated read-only XAPI account (a read-only RBAC role is enough) rather than `root`.
@@ -25,12 +25,12 @@ Metrics are served on `/metrics` only. Use a dedicated read-only XAPI account (a
 | `XEN_RRD_AUTH` | `session` | `session` authenticates `rrd_updates` with the XAPI session, so the password is only sent at login. `basic` sends the credentials with HTTP Basic auth. `session` falls back to `basic` per host if the host rejects it. |
 | `XEN_TIMEOUT` | `10` | Seconds to wait on an unresponsive host before reporting it down via `xen_host_up`. |
 | `XEN_CACHE_TTL` | `5` | Seconds a scrape result is reused, so overlapping scrapes share one XAPI login. `0` disables it. |
-| `HALT_ON_NO_UUID` | `false` | Report a host as down when a metric references an SR UUID that does not exist. |
+| `HALT_ON_NO_UUID` | `false` | Report a host as down when a short SR UUID in a metric cannot be resolved. |
 | `BIND` / `PORT` | `127.0.0.1` / `9100` | Listen address. The container image sets `BIND=0.0.0.0`; restrict access with the published port or a firewall. |
 
 Boolean variables accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`; any other value is rejected at startup.
 
-After repeated failed logins the exporter waits (15s, doubling up to 10 minutes) before trying again, so a wrong password does not lock out the account.
+After a failed login, retries back off (starting at 15s and doubling up to 10 minutes) to reduce rapid retries. Whether this prevents account lockout depends on the XAPI lockout policy.
 
 ## Upgrading from earlier versions
 - `XEN_USER` and a password are now required; there is no default of `root` and an empty password is rejected.
@@ -39,15 +39,6 @@ After repeated failed logins the exporter waits (15s, doubling up to 10 minutes)
 - The container runs as a non-root user.
 - Metric and label values are escaped, and metric names are restricted to `[a-z0-9_]`.
 - Invalid boolean values (e.g. a typo in `XEN_SSL_VERIFY`) are now an error instead of silently meaning `false`.
-
-# Grafana
-A Grafana dashboard is [available here](https://grafana.com/grafana/dashboards/16588) (id 16588), which graphs most of the critical metrics
-gathered by this exporter.
-
-![Grafana dashboard sample 1](https://grafana.com/api/dashboards/16588/images/12479/image)
-![Grafana dashboard sample 2](https://grafana.com/api/dashboards/16588/images/12482/image)
-
-
 
 # Example setup for a XenServer cluster
 
@@ -167,6 +158,9 @@ If you use XEN_MODE=pool, you must have the same credentials for all hosts in yo
 - xen_host_xapi_live_memory_kib
 - xen_host_xapi_memory_usage_kib
 - xen_host_xapi_open_fds
+- xen_sr_physical_size
+- xen_sr_physical_utilization
+- xen_sr_virtual_allocation
 - xen_vm_cpu
 - xen_vm_memory
 - xen_vm_memory_internal_free
